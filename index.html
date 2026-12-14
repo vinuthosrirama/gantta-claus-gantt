@@ -675,6 +675,7 @@ function setup(){
   cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);
   stars=[];for(var i=0,n=Math.floor(W*H/8000);i<n;i++)stars.push({x:rnd(0,W),y:rnd(0,H*.75),r:rnd(.5,1.6),p:rnd(0,TAU),s:rnd(.8,2.5)});
   flakes=[];for(i=0,n=Math.floor(W/5);i<n;i++){var r=rnd(1,3.6);flakes.push({x:rnd(0,W),y:rnd(0,H),r:r,v:12+r*13,ph:rnd(0,TAU),sw:rnd(8,26)});}
+  layout();
 }
 function sky(){
   var gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,"#071230");gr.addColorStop(.55,"#16295a");gr.addColorStop(1,"#2a1f4a");
@@ -765,9 +766,127 @@ function flight(dt){
   }
   g.globalAlpha=1;
 }
-var MSG=function(){return["Gantta Claus is checking the critical path twice...","Zero float on the sleigh. Zero excuses.","Nice tasks get float. Naughty tasks get coal.",days+" days to lift-off. Gantta Claus is on it.","Ho ho hold on, let me re-check those dependencies."];};
+var KIND={tip:["PMO TIP","#6bff9e"],joke:["PMO JOKE","#ffd34d"],pun:["PUN ALERT","#ff8a9a"],stat:["STATUS CHECK","#8ecbff"]};
+var items=[],total=1,fs=16,lh=22,maxW=600,res=110,pctDone="83";
+/* [kind, text, optional punchline]. Two-part jokes reveal the punchline a moment after the setup. */
+var LIB=[
+ ["tip","Zero float means zero slack. If a red task slips, Christmas slips."],
+ ["tip","Free float is the delay a task can absorb without nudging its successor. Total float is the delay it can absorb without nudging Christmas."],
+ ["tip","Dependencies first: nobody can wrap a gift that has not been built, and nobody can build one until somebody reads the letter."],
+ ["tip","Baseline the plan before it moves, or 'on time' becomes a matter of opinion."],
+ ["tip","Brooks's Law, North Pole edition: adding elves to a late toy line makes it later."],
+ ["tip","Schedule compression: crashing means more elves, fast-tracking means wrapping while loading, and panicking means both."],
+ ["tip","Keep a contingency reserve. The chimney is always narrower than the site survey said."],
+ ["tip","Go/no-go criteria: a clear runway and a glowing red nose. Fog is the only valid no-go."],
+ ["tip","Review the RAID log weekly: Risks, Assumptions, Issues, Dependencies. Gantta Claus adds a fifth column: Cookies."],
+ ["tip","Watermelon reporting is green on the outside and red on the inside. Gantta Claus always checks the inside."],
+ ["tip","Beware gold plating: no gift has ever been improved by a fourth layer of glitter."],
+ ["tip","Resource levelling: nobody should wrap 400 gifts before lunch while somebody else supervises."],
+ ["tip","Scope creep starts as 'one bike' and ends as 'one bike, a pony and a small castle'."],
+ ["tip","Nice tasks get float. Naughty tasks get coal."],
+ ["tip","Give every risk an owner. An unowned risk is just a Grinch with paperwork."],
+ ["tip","Run a pre-mortem: imagine the sleigh has crashed, then ask why. It is cheaper than the real thing."],
+ ["tip","Hold the retrospective while the cocoa is still warm."],
+ ["joke","What is the only RAG status that is red on purpose?","Rudolph's nose."],
+ ["joke","How many PMO analysts does it take to string the lights?","Six: one to plan it, one to track it, one to report on it, and three to ask why they are not on yet."],
+ ["joke","Why did the snowman become the risk manager?","He can spot a meltdown before it happens."],
+ ["joke","Why did the Christmas tree become a programme manager?","Lots of branches, and everything hangs off it."],
+ ["joke","Why did Gantta Claus bring a ladder to the status meeting?","To get to the high-level summary."],
+ ["joke","What does Gantta Claus call slack in the schedule?","Sleigh-ck. There is none this week."],
+ ["joke","Why does every Gantt chart bring a plus-one to the Christmas party?","Dependencies. Nothing starts until they arrive."],
+ ["joke","Why was the PMO so calm on Christmas Eve?","It had logged the risk of panic, given it an owner and scheduled it for the 26th."],
+ ["joke","What is a PMO's favourite carol?","Silent Night. Nobody asks for a status update."],
+ ["joke","Why did the elf turn down the critical-path task?","He wanted a job with some float."],
+ ["joke","Change request rejected: Christmas will not be moving to January."],
+ ["joke","Stand-up update: Dasher is done, Dancer is blocked, Prancer is 'nearly there', and Comet is out of office."],
+ ["joke","Issue log, entry 1: glitter. Status: unresolvable. Owner: nobody. Impact: everywhere."],
+ ["joke","Lessons learned: never let the Grinch chair the retrospective."],
+ ["joke","RACI for Christmas: Rudolph is Responsible, Gantta Claus is Accountable, the elves are Consulted and the Grinch is never Informed."],
+ ["joke","The Naughty list is just a risk register with better branding."],
+ ["joke","The Elf on the Shelf is the only status report that updates itself overnight."],
+ ["joke","Status report: everything is green, except the red tasks, the amber tasks and the cookies."],
+ ["joke","Twelve Days of PMO: 12 risks logged, 11 approvals pending, 10 actions overdue, and a partridge with no owner."],
+ ["joke","Should old scope be forgot? Never. It returns in January as a change request."],
+ ["joke","Methodology: waterfall until December, then pure agile on the 24th."],
+ ["joke","The PMO motto: if it is not in the plan, it is not in the sleigh."],
+ ["joke","Our Kanban board has three columns: Naughty, Nice and Done."],
+ ["pun","We do not miss deadlines. We sleigh them."],
+ ["pun","Outsourcing is for amateurs. Gantta Claus elf-sources."],
+ ["pun","Every contract has a clause. Only ours has a Claus."],
+ ["pun","Jingle all the way to green status."],
+ ["pun","Merry Christmas and a Happy New Baseline!"],
+ ["pun","That is not scope creep. That is a Yule-tide enhancement."],
+ ["pun","Gantta Claus is coming to town, so please update your timesheets."],
+ ["pun","Deck the halls with Gantt charts."],
+ ["pun","Yule be glad you tracked your milestones."],
+ ["pun","Ho ho hold on, let me re-check those dependencies."],
+ ["pun","Rein in the scope before it runs away with the sleigh."],
+ ["pun","Do not be a Scrooge with your status updates."]
+];
+function build(){
+  var list=LIB.map(function(x){return {k:x[0],a:x[1],b:x[2]};});
+  for(var i=list.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),tmp=list[i];list[i]=list[j];list[j]=tmp;}
+  var dyn=[
+    {k:"stat",a:days+" days to lift-off. Gantta Claus is on it."},
+    {k:"stat",a:"Earned value check: "+pctDone+"% complete, 100% committed, 0% chance of a postponement."}
+  ];
+  var rows=(window.__gantt&&window.__gantt.rows)||[],n=0;
+  rows.forEach(function(r){
+    if(!r.s&&(r.health==="red"||r.health==="yel")&&n<2){n++;dyn.push({k:"stat",a:'"'+r.name+'" is '+(r.health==="red"?"behind plan":"slipping")+". Gantta Claus is not angry, just amber."});}
+  });
+  var out=[],step=Math.max(2,Math.floor(list.length/(dyn.length+1))),di=0;
+  list.forEach(function(x,i){out.push(x);if((i+1)%step===0&&di<dyn.length)out.push(dyn[di++]);});
+  while(di<dyn.length)out.push(dyn[di++]);
+  out.unshift({k:"stat",a:"Gantta Claus is checking the critical path twice..."});
+  var s=0;
+  out.forEach(function(it){
+    if(it.b){it.ts=clamp(1.4+.035*it.a.length,2.4,4.5);it.d=it.ts+clamp(2.4+.05*it.b.length,3.5,8);}
+    else{it.ts=0;it.d=clamp(3.2+.055*it.a.length,4.5,10);}
+    it.s=s;s+=it.d;
+  });
+  items=out;total=s;
+}
+function wrapB(txt,mw){
+  var words=txt.split(" ");
+  function lines(w){var o=[],cur="";words.forEach(function(wd){var tst=cur?cur+" "+wd:wd;if(cur&&g.measureText(tst).width>w){o.push(cur);cur=wd;}else cur=tst;});if(cur)o.push(cur);return o;}
+  var base=lines(mw);if(base.length<2)return base;
+  var lo=mw*.45,hi=mw;
+  for(var i=0;i<9;i++){var mid=(lo+hi)/2;if(lines(mid).length>base.length)lo=mid;else hi=mid;}
+  return lines(hi);
+}
+function layout(){
+  fs=clamp(W/48,14,24);lh=fs*1.34;maxW=Math.min(W*.86,880);
+  g.font="600 "+fs+"px 'Open Sans',Arial,sans-serif";
+  var mx=1;
+  items.forEach(function(it){it.la=wrapB(it.a,maxW);it.lb=it.b?wrapB(it.b,maxW):[];mx=Math.max(mx,it.la.length+it.lb.length);});
+  res=22+12+mx*lh+(mx>1?6:0);
+}
+function carousel(top){
+  if(!items.length)return;
+  var lt=t%total,i=0;
+  while(i<items.length-1&&lt>=items[i].s+items[i].d)i++;
+  var it=items[i],l=lt-it.s,al=clamp(Math.min(l*2.5,(it.d-l)*2.5),0,1),kd=KIND[it.k],lf=clamp(W/90,10,12);
+  g.save();g.textAlign="center";g.textBaseline="alphabetic";
+  g.font="700 "+lf+"px 'Open Sans',Arial,sans-serif";
+  if("letterSpacing" in g)g.letterSpacing="2px";
+  var tw=g.measureText(kd[0]).width+26,ph=lf+11;
+  g.globalAlpha=al*.2;g.fillStyle=kd[1];rr(W/2-tw/2,top,tw,ph,ph/2);g.fill();
+  g.globalAlpha=al*.7;g.strokeStyle=kd[1];g.lineWidth=1;g.stroke();
+  g.globalAlpha=al;g.fillStyle=kd[1];g.fillText(kd[0],W/2+1,top+ph/2+lf*.35);
+  if("letterSpacing" in g)g.letterSpacing="0px";
+  var y=top+ph+10+fs;
+  g.font="500 "+fs+"px 'Open Sans',Arial,sans-serif";g.fillStyle="#ffffff";g.globalAlpha=al*.95;
+  it.la.forEach(function(sl){g.fillText(sl,W/2,y);y+=lh;});
+  if(it.lb.length){
+    y+=6;g.globalAlpha=clamp((l-it.ts)*2.2,0,1)*al;g.fillStyle="#ffe08a";g.font="600 "+fs+"px 'Open Sans',Arial,sans-serif";
+    it.lb.forEach(function(sl){g.fillText(sl,W/2,y);y+=lh;});
+  }
+  g.restore();
+}
 function title(){
-  var sz=clamp(W/8,40,104),cy=H*.5+Math.sin(t*1.6)*6;
+  var sz=clamp(W/8,40,104),sub=sz*.3,cy=H*.5,over=cy+sub+res-(H-192-12);
+  if(over>0)cy=Math.max(cy-over,sz*1.15+34);
+  cy+=Math.sin(t*1.6)*6;
   g.textAlign="center";g.textBaseline="alphabetic";
   g.font="600 "+clamp(W/60,12,16)+"px 'Open Sans',Arial,sans-serif";g.fillStyle="rgba(255,225,150,.9)";
   g.fillText("*  NORTH POLE PROJECT MANAGEMENT OFFICE  *",W/2,cy-sz*.95);
@@ -775,9 +894,7 @@ function title(){
   var tg=g.createLinearGradient(0,cy-sz,0,cy);tg.addColorStop(0,"#ffffff");tg.addColorStop(1,"#ffd0d0");
   g.shadowColor="rgba(255,70,70,.85)";g.shadowBlur=28;g.fillStyle=tg;g.fillText("Gantta Claus",W/2,cy);
   g.shadowBlur=0;
-  var m=MSG(),per=4.5,idx=Math.floor(t/per)%m.length,lt=t%per,al=Math.min(1,lt*2.5,(per-lt)*2.5);
-  g.font="500 "+clamp(W/48,15,24)+"px 'Open Sans',Arial,sans-serif";g.fillStyle="rgba(255,255,255,"+clamp(al,0,1)*.95+")";
-  g.fillText(m[idx],W/2,cy+sz*.55);
+  carousel(cy+sub);
 }
 function panel(){
   var pw=Math.min(600,W*.92),ph=176,x=(W-pw)/2,y=H-ph-16;
@@ -815,6 +932,8 @@ function frame(ts){
 function start(){
   if(on||reduce||document.hidden)return;
   var c=document.getElementById("chips");if(c&&c.children[0])days=parseInt(c.children[0].firstChild.textContent,10)||days;
+  if(c&&c.children[1])pctDone=parseInt(c.children[1].firstChild.textContent,10)||pctDone;
+  build();
   var tp=document.getElementById("tip");if(tp)tp.style.display="none";
   on=true;setup();parts=[];t=0;shownAt=Date.now();last=performance.now();
   el.classList.add("on");el.setAttribute("aria-hidden","false");raf=requestAnimationFrame(frame);
@@ -830,7 +949,12 @@ function act(e){
 document.addEventListener("scroll",act,{passive:true,capture:true});
 window.addEventListener("resize",function(){if(on)setup();});
 arm();
-window.__saver={start:start,stop:stop};
+function info(){
+  g.font="600 "+fs+"px 'Open Sans',Arial,sans-serif";var mw=0;
+  items.forEach(function(it){it.la.concat(it.lb).forEach(function(sl){mw=Math.max(mw,g.measureText(sl).width);});});
+  return {items:items.length,loopSeconds:Math.round(total),fontPx:Math.round(fs),widestLinePx:Math.round(mw),viewportPx:W,reservedPx:Math.round(res)};
+}
+window.__saver={start:start,stop:stop,seek:function(x){t=x;},info:info,items:function(){return items.map(function(it){return [it.k,it.a,it.b||"",Math.round(it.s),Math.round(it.d)];});}};
 })();
 </script>
 </body>
